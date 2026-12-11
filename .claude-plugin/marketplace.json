@@ -1,0 +1,5 @@
+{
+  "name": "sun-devil-local",
+  "owner": { "name": "kgervin" },
+  "plugins": [{ "name": "sun-devil", "source": "./" }]
+}
