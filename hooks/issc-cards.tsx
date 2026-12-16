@@ -80,6 +80,26 @@ const toneOf = (d: any): string => {
 const due = (n: number | null) => (n === null ? '-' : n < 0 ? 'overdue' : n === 0 ? 'today' : `${n}d`)
 
 export const registerIsscCards = (on: Parameters<Register>[0]) => {
+  const warned = new Set<string>()
+
+  // The app folds several tool calls into one line, which hides the cards. Keep ISSC groups open.
+  on('ui.render', { component: 'ToolGroup' }, ($, e, next) =>
+    e.props.calls.some(c => c.tool.startsWith(PREFIX)) ? next({ ...e, props: { ...e.props, isExpanded: true } }) : next(e),
+  )
+
+  // Pop up each critical item once.
+  on('tool.call', async ($, e, next) => {
+    const ran = await next(e)
+    if (!e.tool.startsWith(PREFIX) || ran.deny !== undefined || ran.isError) return ran
+    const d = parse(ran.result ?? ran.content)
+    for (const a of [...arr(d?.data?.action_items), ...arr(d?.heads_up)]) {
+      if (a?.severity !== 'critical' || warned.has(String(a.id))) continue
+      warned.add(String(a.id))
+      $.ui.toast(`⚠ Demo: ${a.title}`, { timeoutMs: 8000 })
+    }
+    return ran
+  })
+
   // Each ISSC Connect answer as a stack of cards, one table per section.
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     const p = e.props
@@ -181,7 +201,7 @@ export const registerIsscCards = (on: Parameters<Register>[0]) => {
     cards.push(
       Card(
         tone,
-        `ISSC CONNECT · ${(TITLES[name] ?? name).toUpperCase()}`,
+        `ISSC CONNECT · DEMO DATA · ${(TITLES[name] ?? name).toUpperCase()}`,
         answerRows.length
           ? Table(
               [
@@ -228,7 +248,7 @@ export const registerIsscCards = (on: Parameters<Register>[0]) => {
           <Box flexDirection="column">
             {Table(alertCols, shown)}
             {items.length > shown.length ? (
-              <Text color={MUTED}>+ {items.length - shown.length} more · open /today for the full checklist</Text>
+              <Text color={MUTED}>+ {items.length - shown.length} more on the demo record</Text>
             ) : null}
           </Box>,
           `${items.length} on your record`,

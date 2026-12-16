@@ -43,3 +43,25 @@ test('other tools keep their plain row', async $ => {
   expect(await ui.find({ type: 'Text', text: /CHECKS/ })).toBeUndefined()
   await ui.unmount()
 })
+
+test('a folded group with an ISSC call opens, others stay folded', async ($, on) => {
+  let expanded: boolean | undefined
+  on('ui.render', { component: 'ToolGroup' }, (_, e, next) => {
+    expanded = e.props.isExpanded
+    return next(e)
+  })
+  for (const [tool, want] of [['mcp__issc-connect__plan_travel', true], ['Bash', false]] as const) {
+    const ui = await $.ui.mount({
+      plugin: 'sun-devil',
+      component: 'ToolGroup',
+      surface: 'desktop',
+      props: {
+        calls: [{ tool_use_id: 't1', tool, input: {}, isRunning: false, isErrored: false, isInterrupted: false }],
+        isActive: false,
+        isExpanded: false,
+      },
+    })
+    expect(expanded).toBe(want)
+    await ui.unmount()
+  }
+})
